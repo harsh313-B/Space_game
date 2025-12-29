@@ -1,7 +1,8 @@
 import pygame
+import random 
 
 pygame.init()
-w_width = 650
+w_width = 660
 w_height = 600
 window = pygame.display.set_mode((w_width, w_height))
 pygame.display.set_caption("SpaceShip game")
@@ -11,11 +12,19 @@ bg = pygame.image.load("/home/raven/Public/spaceship game/media/bg.png")
 bg = pygame.transform.scale(bg, (w_width, w_height))
 spaceship_img = pygame.image.load("/home/raven/Public/spaceship game/media/spaceship.png")
 bullet = pygame.image.load("/home/raven/Public/spaceship game/media/bullet.png")
+enemy_img = [pygame.image.load(f"/home/raven/Public/spaceship game/media/alien{i}.png")for i in range(1,6)]
+enemy_bullet = pygame.image.load("/home/raven/Public/spaceship game/media/alien_bullet.png")
+enemy = []
 
 #game variables
 clock = pygame.time.Clock()
 bullets = []
 shoot_counter = 0
+rows = 4
+cols = 5
+alien_cooldown = 1000
+last_alien_shot = pygame.time.get_ticks()
+alien_bullets = []
 
 #spaceship class
 class Spaceship():
@@ -45,7 +54,38 @@ class Projectile():
         self.y -= self.vel
         window.blit(bullet, (self.x, self.y))
 
-#game objects
+class Enemies():
+    def __init__(self, x ,y):
+        self.x = x
+        self.y = y
+        self.image = enemy_img[random.randint(0,4)]
+        self.move_counter = 0
+        self.direction = 1
+
+    def draw(self, window):
+        window.blit(self.image, (self.x, self.y))
+        self.x += self.direction
+        self.move_counter += 1
+        if abs(self.move_counter) > 100:
+            self.direction *= -1
+            self.move_counter *= self.direction
+
+class Enemy_projectile():
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+        self.vel = 2
+
+    def draw(self, window):
+        self.y += self.vel
+        window.blit(enemy_bullet, (self.x, self.y))
+
+#creating game objects
+for row in range(rows):
+    for col in range(cols):
+        enemy.append(Enemies(100 + col*100, 100 + row*70))
+
+#game variables 2
 spaceship = Spaceship(round(w_width/2) - 34, w_height - 100)
 
 #drawing on the window surface 
@@ -53,8 +93,12 @@ def DrawInGameLoop():
     clock.tick(60)
     window.blit(bg, (0,0))
     spaceship.draw(window)
+    for i in enemy:
+        i.draw(window)
     for projectile in bullets:
         projectile.draw(window)
+    for alien_bullet in alien_bullets:
+        alien_bullet.draw(window)
     pygame.display.flip()
 
 #game loop
@@ -64,6 +108,19 @@ while run:
         if event.type == pygame.QUIT:
             run = False
 
+#adding enemy projectiles
+    time_now = pygame.time.get_ticks()
+    if time_now - last_alien_shot > alien_cooldown and len(alien_bullets) < 5 and len(enemy) > 0:
+        attacking_alien = random.choice(enemy)
+        alien_bullet = Enemy_projectile(attacking_alien.x + 25, attacking_alien.y + 50)
+        alien_bullets.append(alien_bullet)
+        last_alien_shot = time_now
+
+    #removing bullets from list
+    for alien_bullet in alien_bullets:
+        if alien_bullet.y > w_height:
+            alien_bullets.remove(alien_bullet)
+
     if shoot_counter > 0:
         shoot_counter += 1
     if shoot_counter > 10:
@@ -72,7 +129,7 @@ while run:
         if projectile.y > 0:
             projectile.y -= projectile.vel
         else:
-            bullets.pop(bullets.index(projectile))
+            bullets.remove(projectile)
 
     keys = pygame.key.get_pressed()
 
