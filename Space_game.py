@@ -14,7 +14,12 @@ spaceship_img = pygame.image.load("/home/raven/Public/spaceship game/media/space
 bullet = pygame.image.load("/home/raven/Public/spaceship game/media/bullet.png")
 enemy_img = [pygame.image.load(f"/home/raven/Public/spaceship game/media/alien{i}.png")for i in range(1,6)]
 enemy_bullet = pygame.image.load("/home/raven/Public/spaceship game/media/alien_bullet.png")
-enemy = []
+enemies = []
+
+#importing sounds 
+explosion = pygame.mixer.Sound("/home/raven/Public/spaceship game/media/explosion.wav")
+explosion2 = pygame.mixer.Sound("/home/raven/Public/spaceship game/media/explosion2.wav")
+laser = pygame.mixer.Sound("/home/raven/Public/spaceship game/media/laser.wav")
 
 #game variables
 clock = pygame.time.Clock()
@@ -25,6 +30,18 @@ cols = 5
 alien_cooldown = 1000
 last_alien_shot = pygame.time.get_ticks()
 alien_bullets = []
+score = 0
+font1 = pygame.font.SysFont("helvetica", 30, 1, 1)
+font2 = pygame.font.SysFont("serif", 50, 1, 1)
+
+def display_score(score):
+    score_text = font1.render("Score: " + str(score), 1, "white")
+    window.blit(score_text, [0, 0])
+
+def Game_over():
+    game_over_text = font2.render("GAME OVER", 1, "red")
+    window.blit(game_over_text, (150, 350))
+    pygame.display.flip()
 
 #spaceship class
 class Spaceship():
@@ -36,31 +53,44 @@ class Spaceship():
         self.vel = 8
         self.rect = (self.x, self.y, self.width, self.height)
         self.health = 5
-        self.alive = True
+        self.spaceship_hitbox = pygame.Rect(self.rect)
+        #self.alive = True
     
     def draw(self, window):
-        window.blit(spaceship_img, (self.x, self.y))
-        pygame.draw.rect(window, "red", (self.x, self.y+self.height, self.width,10))
-        pygame.draw.rect(window, "green", (self.x, self.y+self.height, round(self.width * (self.health/5)), 10))
-        self.rect = (self.x, self.y, self.width, self.height)
+        if self.health > 0:
+            window.blit(spaceship_img, (self.x, self.y))
+            pygame.draw.rect(window, "red", (self.x, self.y+self.height, self.width,10))
+            pygame.draw.rect(window, "green", (self.x, self.y+self.height, round(self.width * (self.health/5)), 10))
+            self.rect = (self.x, self.y, self.width, self.height)
+            self.spaceship_hitbox = pygame.Rect(self.rect)
 
 class Projectile():
     def __init__(self, x, y):
         self.x = x
         self.y = y
         self.vel = 3
+        self.width = 11
+        self.height = 11
+        self.rect = (self.x, self.y, self.width, self.height)
+        self.projectile_hitbox = pygame.Rect(self.rect)
 
     def draw(self, window):
         self.y -= self.vel
         window.blit(bullet, (self.x, self.y))
+        self.rect= (self.x, self.y, self.width, self.height)
+        self.projectile_hitbox = pygame.Rect(self.rect)
 
 class Enemies():
     def __init__(self, x ,y):
         self.x = x
         self.y = y
+        self.width = 64
+        self.height = 64
         self.image = enemy_img[random.randint(0,4)]
         self.move_counter = 0
         self.direction = 1
+        self.rect = (self.x, self.y, self.width, self.height)
+        self.enemy_hitbox = pygame.Rect(self.rect)
 
     def draw(self, window):
         window.blit(self.image, (self.x, self.y))
@@ -70,20 +100,29 @@ class Enemies():
             self.direction *= -1
             self.move_counter *= self.direction
 
+        #self.rect = (self.x, self.y, self.width, self.height)
+        #self.enemy_hitbox = pygame.Rect(self.rect)
+
 class Enemy_projectile():
     def __init__(self, x, y):
         self.x = x
         self.y = y
         self.vel = 2
+        self.width = 13
+        self.height = 13
+        self.rect = (self.x, self.y, self.width, self.height)
+        self.enemy_bullet_hitbox = pygame.Rect(self.rect)
 
     def draw(self, window):
         self.y += self.vel
         window.blit(enemy_bullet, (self.x, self.y))
+        self.rect = (self.x, self.y, self.width, self.height)
+        self.enemy_bullet_hitbox = pygame.Rect(self.rect)
 
 #creating game objects
 for row in range(rows):
     for col in range(cols):
-        enemy.append(Enemies(100 + col*100, 100 + row*70))
+        enemies.append(Enemies(100 + col*100, 100 + row*70))
 
 #game variables 2
 spaceship = Spaceship(round(w_width/2) - 34, w_height - 100)
@@ -92,9 +131,10 @@ spaceship = Spaceship(round(w_width/2) - 34, w_height - 100)
 def DrawInGameLoop():
     clock.tick(60)
     window.blit(bg, (0,0))
+    display_score(score)
     spaceship.draw(window)
-    for i in enemy:
-        i.draw(window)
+    for enemy in enemies:
+        enemy.draw(window)
     for projectile in bullets:
         projectile.draw(window)
     for alien_bullet in alien_bullets:
@@ -110,11 +150,36 @@ while run:
 
 #adding enemy projectiles
     time_now = pygame.time.get_ticks()
-    if time_now - last_alien_shot > alien_cooldown and len(alien_bullets) < 5 and len(enemy) > 0:
-        attacking_alien = random.choice(enemy)
+    if time_now - last_alien_shot > alien_cooldown and len(alien_bullets) < 5 and len(enemies) > 0:
+        attacking_alien = random.choice(enemies)
         alien_bullet = Enemy_projectile(attacking_alien.x + 25, attacking_alien.y + 50)
         alien_bullets.append(alien_bullet)
         last_alien_shot = time_now
+
+#detecting collision with spaceship
+    for alien_bullet in alien_bullets:
+        if spaceship.spaceship_hitbox.colliderect(alien_bullet.enemy_bullet_hitbox) and spaceship.health > 0:
+            spaceship.health -= 1
+            alien_bullets.remove(alien_bullet)
+            explosion.play()
+
+#Game over
+    if spaceship.health == 0:
+        Game_over()
+        pygame.time.delay(3000)
+        run = False
+
+#for detecting collision with enemy
+    for enemy_ship in enemies:
+        for projectile in bullets:
+            if enemy_ship.enemy_hitbox.colliderect(projectile.projectile_hitbox):
+                bullets.remove(projectile)
+                try:
+                    enemies.remove(enemy_ship)
+                    explosion2.play()
+                    score += 1
+                except ValueError:
+                    pass
 
     #removing bullets from list
     for alien_bullet in alien_bullets:
@@ -127,7 +192,7 @@ while run:
         shoot_counter = 0
     for projectile in bullets:
         if projectile.y > 0:
-            projectile.y -= projectile.vel
+            pass
         else:
             bullets.remove(projectile)
 
@@ -140,6 +205,7 @@ while run:
         spaceship.x += spaceship.vel
 
     if keys[pygame.K_SPACE] and shoot_counter == 0:
+        laser.play()
         if len(bullets) < 5:
             bullets.append(Projectile(spaceship.x + round(spaceship.width/2), spaceship.y))
         shoot_counter = 1
